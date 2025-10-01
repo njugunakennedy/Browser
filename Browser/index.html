@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <title>Expense Tracker (Offline)</title>
+    <style>
+        :root {
+            --bg: #0b1020;
+            --panel: #11162a;
+            --panel-2: #0f1426;
+            --muted: #9aa3b2;
+            --text: #e8edf7;
+            --brand: #6ee7b7;
+            --brand-600: #10b981;
+            --red: #ef4444;
+            --yellow: #f59e0b;
+            --blue: #60a5fa;
+            --ring: rgba(110, 231, 183, 0.35);
+        }
+
+        html, body { height: 100%; }
+        body {
+            margin: 0;
+            background: linear-gradient(180deg, #0b1020, #0a0e1b 50%, #0b1020 100%);
+            color: var(--text);
+            font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* Utility-ish classes inspired by Tailwind */
+        .container { max-width: 980px; margin: 0 auto; padding: 16px; }
+        .grid { display: grid; gap: 12px; }
+        .grid-2 { grid-template-columns: 1fr 1fr; }
+        .flex { display: flex; }
+        .items-center { align-items: center; }
+        .justify-between { justify-content: space-between; }
+        .gap-2 { gap: 8px; }
+        .gap-3 { gap: 12px; }
+        .gap-4 { gap: 16px; }
+        .mt-2 { margin-top: 8px; }
+        .mt-3 { margin-top: 12px; }
+        .mt-4 { margin-top: 16px; }
+        .mt-6 { margin-top: 24px; }
+        .mb-2 { margin-bottom: 8px; }
+        .mb-3 { margin-bottom: 12px; }
+        .mb-4 { margin-bottom: 16px; }
+        .p-2 { padding: 8px; }
+        .p-3 { padding: 12px; }
+        .p-4 { padding: 16px; }
+        .px-2 { padding-left: 8px; padding-right: 8px; }
+        .px-3 { padding-left: 12px; padding-right: 12px; }
+        .px-4 { padding-left: 16px; padding-right: 16px; }
+        .py-2 { padding-top: 8px; padding-bottom: 8px; }
+        .py-3 { padding-top: 12px; padding-bottom: 12px; }
+        .rounded { border-radius: 10px; }
+        .rounded-full { border-radius: 999px; }
+        .shadow { box-shadow: 0 8px 20px rgba(0,0,0,0.4); }
+        .card { background: linear-gradient(180deg, var(--panel), var(--panel-2)); border: 1px solid rgba(255,255,255,0.06); }
+        .muted { color: var(--muted); }
+        .text-sm { font-size: 0.9rem; }
+        .text-xs { font-size: 0.8rem; }
+        .text-lg { font-size: 1.1rem; }
+        .text-xl { font-size: 1.25rem; }
+        .text-2xl { font-size: 1.45rem; }
+        .font-bold { font-weight: 700; }
+        .badge { background: rgba(110,231,183,0.12); color: var(--brand); border: 1px solid rgba(110,231,183,0.25); }
+        .btn { background: linear-gradient(180deg, #1a2142, #151c38); color: var(--text); border: 1px solid rgba(255,255,255,0.08); cursor: pointer; transition: transform .05s ease, box-shadow .2s ease, background .2s ease; }
+        .btn:hover { box-shadow: 0 10px 22px rgba(16,185,129,0.12), 0 0 0 1px var(--ring) inset; }
+        .btn:active { transform: translateY(1px); }
+        .btn-primary { background: linear-gradient(180deg, #18c29c, var(--brand-600)); color: #06281f; border: none; font-weight: 700; }
+        .btn-danger { background: linear-gradient(180deg, #ef4444, #b91c1c); border: none; }
+        .btn-secondary { background: linear-gradient(180deg, #1e293b, #111827); }
+        .input, .select, .textarea { width: 100%; background: #0c1226; color: var(--text); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 10px 12px; outline: none; transition: box-shadow .2s ease, border-color .2s ease; }
+        .input:focus, .select:focus, .textarea:focus { border-color: var(--brand-600); box-shadow: 0 0 0 3px var(--ring); }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th, .table td { padding: 10px 8px; border-bottom: 1px solid rgba(255,255,255,0.08); text-align: left; }
+        .table th { color: var(--muted); font-weight: 600; }
+        .pill { padding: 2px 10px; border-radius: 999px; font-weight: 600; }
+        .nowrap { white-space: nowrap; }
+        .hidden { display: none; }
+        .sticky-top { position: sticky; top: 0; z-index: 10; }
+
+        header { position: sticky; top: 0; backdrop-filter: saturate(180%) blur(8px); background: rgba(11,16,32,0.65); border-bottom: 1px solid rgba(255,255,255,0.06); }
+        a { color: var(--brand); text-decoration: none; }
+
+        @media (max-width: 720px) {
+            .grid-2 { grid-template-columns: 1fr; }
+            .hide-sm { display: none; }
+            .table th.hide-sm, .table td.hide-sm { display: none; }
+            .container { padding: 12px; }
+        }
+    </style>
+</head>
+<body>
+    <header class="container flex items-center justify-between py-2">
+        <div class="flex items-center gap-2">
+            <div class="badge pill px-3 py-2">Offline</div>
+            <div class="text-xl font-bold">Expense Tracker</div>
+        </div>
+        <button id="exportCsvBtn" class="btn btn-secondary rounded px-3 py-2">Export CSV</button>
+    </header>
+
+    <main class="container">
+        <!-- Recurring Reminder Banner -->
+        <div id="reminderBanner" class="card rounded shadow p-3 mb-4 hidden">
+            <div class="flex items-center justify-between">
+                <div>
+                    <div class="font-bold">Reminder</div>
+                    <div id="reminderText" class="muted text-sm"></div>
+                </div>
+                <div class="flex gap-2">
+                    <button id="dismissReminder" class="btn rounded px-3 py-2">Dismiss</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input Form -->
+        <section class="card rounded shadow p-4">
+            <div class="flex items-center justify-between mb-3">
+                <div class="text-lg font-bold">Add Transaction</div>
+                <div class="muted text-sm">Data saved locally</div>
+            </div>
+            <div class="grid grid-2 gap-3">
+                <div class="grid gap-3">
+                    <label class="text-sm muted">Paste M-Pesa SMS or enter description</label>
+                    <textarea id="smsInput" class="textarea" rows="3" placeholder="e.g. Confirmed. Ksh1,250.00 paid to ABC Supermarket on 1/10/2025 ..."></textarea>
+                    <div class="flex gap-2">
+                        <button id="parseBtn" class="btn rounded px-3 py-2">Parse SMS</button>
+                        <button id="clearBtn" class="btn rounded px-3 py-2">Clear</button>
+                    </div>
+                </div>
+                <div class="grid gap-3">
+                    <div class="grid grid-2 gap-2">
+                        <div>
+                            <label class="text-sm muted">Amount (Ksh)</label>
+                            <input id="amountInput" type="number" min="0" step="0.01" class="input" placeholder="0.00" />
+                        </div>
+                        <div>
+                            <label class="text-sm muted">Date</label>
+                            <input id="dateInput" type="date" class="input" />
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-sm muted">Merchant/Recipient</label>
+                        <input id="merchantInput" type="text" class="input" placeholder="Who did you pay?" />
+                    </div>
+                    <div class="grid grid-2 gap-2">
+                        <div>
+                            <label class="text-sm muted">Category</label>
+                            <select id="categorySelect" class="select">
+                                <option>Transport</option>
+                                <option>Shopping</option>
+                                <option>Tithes</option>
+                                <option>Bills</option>
+                                <option>Food</option>
+                                <option>Entertainment</option>
+                                <option>Health</option>
+                                <option>Education</option>
+                                <option>Other</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-sm muted">Notes (optional)</label>
+                            <input id="descInput" type="text" class="input" placeholder="Note or details" />
+                        </div>
+                    </div>
+                    <div class="flex gap-2 mt-2">
+                        <button id="saveBtn" class="btn btn-primary rounded px-4 py-2">Save</button>
+                        <button id="resetBtn" class="btn btn-secondary rounded px-4 py-2">Reset</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Filters -->
+        <section class="card rounded shadow p-4 mt-4">
+            <div class="grid grid-2 gap-3">
+                <div class="grid grid-2 gap-2">
+                    <div>
+                        <label class="text-sm muted">Date Range</label>
+                        <select id="rangeSelect" class="select">
+                            <option value="all">All Time</option>
+                            <option value="day">Today</option>
+                            <option value="week">This Week</option>
+                            <option value="month" selected>This Month</option>
+                            <option value="custom">Custom...</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-2 gap-2" id="customRange" style="display:none;">
+                        <div>
+                            <label class="text-sm muted">Start</label>
+                            <input id="startDate" type="date" class="input" />
+                        </div>
+                        <div>
+                            <label class="text-sm muted">End</label>
+                            <input id="endDate" type="date" class="input" />
+                        </div>
+                    </div>
+                </div>
+                <div class="grid grid-2 gap-2">
+                    <div>
+                        <label class="text-sm muted">Category Filter</label>
+                        <select id="filterCategory" class="select">
+                            <option value="all">All</option>
+                            <option>Transport</option>
+                            <option>Shopping</option>
+                            <option>Tithes</option>
+                            <option>Bills</option>
+                            <option>Food</option>
+                            <option>Entertainment</option>
+                            <option>Health</option>
+                            <option>Education</option>
+                            <option>Other</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-sm muted">Search</label>
+                        <input id="searchInput" type="text" class="input" placeholder="Search description or merchant" />
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Transactions List -->
+        <section class="card rounded shadow p-4 mt-4">
+            <div class="flex items-center justify-between mb-3">
+                <div class="text-lg font-bold">Transactions</div>
+                <div class="muted text-sm"><span id="txCount">0</span> items</div>
+            </div>
+            <div class="hide-sm">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th class="nowrap">Date</th>
+                            <th>Description</th>
+                            <th class="hide-sm">Merchant</th>
+                            <th class="nowrap">Amount</th>
+                            <th class="nowrap">Category</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="txTableBody"></tbody>
+                </table>
+            </div>
+            <div id="txCards" class="grid gap-3 mt-3"></div>
+        </section>
+
+        <!-- Analytics -->
+        <section class="card rounded shadow p-4 mt-4 mb-4">
+            <div class="text-lg font-bold mb-2">Analytics</div>
+            <div class="grid grid-2 gap-3">
+                <div class="card rounded p-3">
+                    <div class="muted text-sm mb-2">Total Spent</div>
+                    <div id="totalSpent" class="text-2xl font-bold">Ksh 0.00</div>
+                </div>
+                <div class="card rounded p-3">
+                    <div class="muted text-sm mb-2">Top Category</div>
+                    <div id="topCategory" class="text-xl">—</div>
+                </div>
+            </div>
+            <div class="mt-4">
+                <canvas id="chart" width="900" height="360" class="rounded" style="background:#0b1224; border:1px solid rgba(255,255,255,0.06)"></canvas>
+                <div id="legend" class="flex gap-2 mt-2 flex-wrap"></div>
+            </div>
+        </section>
+
+        <!-- Recurring Reminder Config (Optional) -->
+        <section class="card rounded shadow p-4 mt-4 mb-6">
+            <div class="text-lg font-bold mb-2">Recurring Reminder</div>
+            <div class="grid grid-2 gap-2">
+                <div>
+                    <label class="text-sm muted">Reminder Text</label>
+                    <input id="reminderMsg" type="text" class="input" placeholder="e.g. Pay Internet Bill" />
+                </div>
+                <div>
+                    <label class="text-sm muted">Day of Month (1-28)</label>
+                    <input id="reminderDom" type="number" min="1" max="28" class="input" placeholder="1-28" />
+                </div>
+            </div>
+            <div class="flex gap-2 mt-2">
+                <button id="saveReminder" class="btn rounded px-3 py-2">Save Reminder</button>
+                <button id="clearReminder" class="btn btn-danger rounded px-3 py-2">Clear Reminder</button>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // ---- Storage & State ----
+        const STORAGE_KEY = 'expense-tracker.v1';
+        const REMINDER_KEY = 'expense-tracker.reminder.v1';
+        /** @type {{id:string,date:string,amount:number,category:string,merchant:string,description:string}[]} */
+        let transactions = [];
+        let editingId = null; // string | null
+
+        // ---- Helpers ----
+        function formatCurrency(amount) {
+            try {
+                return new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES' }).format(amount);
+            } catch (_) {
+                return 'Ksh ' + (amount || 0).toFixed(2);
+            }
+        }
+
+        function todayISO() {
+            const d = new Date();
+            const tzOffset = d.getTimezoneOffset()*60000;
+            return new Date(Date.now() - tzOffset).toISOString().slice(0,10);
+        }
+
+        function parseAmount(text) {
+            if (!text) return null;
+            // Match Ksh or KES amounts with commas and decimals
+            const m = text.match(/(?:Ksh\s?|KES\s?)([\d,]+(?:\.\d+)?)/i);
+            if (m) {
+                return parseFloat(m[1].replace(/,/g, ''));
+            }
+            // Fallback: first number-looking token
+            const n = text.match(/([\d,]+(?:\.\d+)?)/);
+            return n ? parseFloat(n[1].replace(/,/g, '')) : null;
+        }
+
+        function parseMerchant(text) {
+            if (!text) return '';
+            // Common M-Pesa phrasing: "paid to MERCHANT on" or "sent to NAME"
+            let m = text.match(/paid\s+to\s+(.+?)\s+on/i);
+            if (m) return m[1].trim();
+            m = text.match(/sent\s+to\s+(.+?)\s+on/i);
+            if (m) return m[1].trim();
+            m = text.match(/to\s+([^.,\n]+?)(?:\s+on|\.|,|$)/i);
+            if (m) return m[1].trim();
+            // If contains "from NAME"
+            m = text.match(/from\s+(.+?)\s+on/i);
+            if (m) return m[1].trim();
+            // Fallback: first 3-5 words after Confirmed.
+            m = text.match(/Confirmed\.?\s+(.+?)(?:\.|,|\n|$)/i);
+            if (m) {
+                const words = m[1].trim().split(/\s+/).slice(0,4).join(' ');
+                return words;
+            }
+            return '';
+        }
+
+        function generateId() {
+            return Math.random().toString(36).slice(2) + Date.now().toString(36);
+        }
+
+        function loadTransactions() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                transactions = raw ? JSON.parse(raw) : [];
+            } catch (_) { transactions = []; }
+        }
+
+        function saveTransactions() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+        }
+
+        function getDateFilterRange() {
+            const mode = rangeSelect.value;
+            const now = new Date();
+            const tz = now.getTimezoneOffset()*60000;
+            let start = null, end = null;
+            if (mode === 'all') return { start, end };
+            if (mode === 'day') {
+                const d = new Date();
+                const startLocal = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+                const endLocal = new Date(d.getFullYear(), d.getMonth(), d.getDate()+1);
+                return { start: new Date(startLocal.getTime()-tz), end: new Date(endLocal.getTime()-tz) };
+            }
+            if (mode === 'week') {
+                const d = new Date();
+                const day = d.getDay(); // 0 Sun
+                const diffToMon = (day+6)%7; // days since Monday
+                const startLocal = new Date(d.getFullYear(), d.getMonth(), d.getDate()-diffToMon);
+                const endLocal = new Date(d.getFullYear(), d.getMonth(), d.getDate()-diffToMon + 7);
+                return { start: new Date(startLocal.getTime()-tz), end: new Date(endLocal.getTime()-tz) };
+            }
+            if (mode === 'month') {
+                const d = new Date();
+                const startLocal = new Date(d.getFullYear(), d.getMonth(), 1);
+                const endLocal = new Date(d.getFullYear(), d.getMonth()+1, 1);
+                return { start: new Date(startLocal.getTime()-tz), end: new Date(endLocal.getTime()-tz) };
+            }
+            if (mode === 'custom') {
+                const s = startDate.value ? new Date(startDate.value) : null;
+                const e = endDate.value ? new Date(endDate.value) : null;
+                return { start: s, end: e ? new Date(e.getTime()+24*60*60*1000) : null };
+            }
+            return { start, end };
+        }
+
+        function withinRange(dateISO, start, end) {
+            const t = new Date(dateISO).getTime();
+            if (start && t < start.getTime()) return false;
+            if (end && t >= end.getTime()) return false;
+            return true;
+        }
+
+        // ---- DOM Refs ----
+        const smsInput = document.getElementById('smsInput');
+        const parseBtn = document.getElementById('parseBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const amountInput = document.getElementById('amountInput');
+        const dateInput = document.getElementById('dateInput');
+        const merchantInput = document.getElementById('merchantInput');
+        const categorySelect = document.getElementById('categorySelect');
+        const descInput = document.getElementById('descInput');
+        const saveBtn = document.getElementById('saveBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const txTableBody = document.getElementById('txTableBody');
+        const txCards = document.getElementById('txCards');
+        const txCount = document.getElementById('txCount');
+        const totalSpentEl = document.getElementById('totalSpent');
+        const topCategoryEl = document.getElementById('topCategory');
+        const chartCanvas = document.getElementById('chart');
+        const legendEl = document.getElementById('legend');
+        const rangeSelect = document.getElementById('rangeSelect');
+        const customRange = document.getElementById('customRange');
+        const startDate = document.getElementById('startDate');
+        const endDate = document.getElementById('endDate');
+        const filterCategory = document.getElementById('filterCategory');
+        const searchInput = document.getElementById('searchInput');
+        const exportCsvBtn = document.getElementById('exportCsvBtn');
+        const reminderBanner = document.getElementById('reminderBanner');
+        const reminderText = document.getElementById('reminderText');
+        const dismissReminder = document.getElementById('dismissReminder');
+        const reminderMsg = document.getElementById('reminderMsg');
+        const reminderDom = document.getElementById('reminderDom');
+        const saveReminder = document.getElementById('saveReminder');
+        const clearReminder = document.getElementById('clearReminder');
+
+        // ---- Rendering ----
+        function getFilteredTransactions() {
+            const { start, end } = getDateFilterRange();
+            const cat = filterCategory.value;
+            const term = searchInput.value.trim().toLowerCase();
+            return transactions.filter(t => {
+                if (!withinRange(t.date, start, end)) return false;
+                if (cat !== 'all' && t.category !== cat) return false;
+                if (term) {
+                    const hay = (t.description + ' ' + t.merchant).toLowerCase();
+                    if (!hay.includes(term)) return false;
+                }
+                return true;
+            }).sort((a,b) => new Date(b.date) - new Date(a.date));
+        }
+
+        function renderTransactions() {
+            const list = getFilteredTransactions();
+            txCount.textContent = String(list.length);
+
+            // Table
+            txTableBody.innerHTML = '';
+            for (const t of list) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="nowrap">${t.date}</td>
+                    <td>${escapeHtml(t.description || '')}</td>
+                    <td class="hide-sm">${escapeHtml(t.merchant || '')}</td>
+                    <td class="nowrap">${formatCurrency(t.amount)}</td>
+                    <td><span class="pill badge">${escapeHtml(t.category)}</span></td>
+                    <td class="nowrap">
+                        <button class="btn px-2 py-1 rounded" data-edit="${t.id}">Edit</button>
+                        <button class="btn btn-danger px-2 py-1 rounded" data-del="${t.id}">Delete</button>
+                    </td>
+                `;
+                txTableBody.appendChild(tr);
+            }
+
+            // Cards (mobile)
+            txCards.innerHTML = '';
+            for (const t of list) {
+                const card = document.createElement('div');
+                card.className = 'card rounded p-3';
+                card.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <div class="font-bold">${formatCurrency(t.amount)}</div>
+                        <div class="muted text-sm">${t.date}</div>
+                    </div>
+                    <div class="mt-2">${escapeHtml(t.description || '')}</div>
+                    <div class="muted text-sm mt-1">${escapeHtml(t.merchant || '')}</div>
+                    <div class="mt-2 flex items-center justify-between">
+                        <span class="pill badge">${escapeHtml(t.category)}</span>
+                        <div>
+                            <button class="btn px-2 py-1 rounded" data-edit="${t.id}">Edit</button>
+                            <button class="btn btn-danger px-2 py-1 rounded" data-del="${t.id}">Delete</button>
+                        </div>
+                    </div>
+                `;
+                txCards.appendChild(card);
+            }
+
+            // Bind edit/delete
+            document.querySelectorAll('[data-edit]').forEach(btn => btn.addEventListener('click', () => startEdit(btn.getAttribute('data-edit'))));
+            document.querySelectorAll('[data-del]').forEach(btn => btn.addEventListener('click', () => deleteTx(btn.getAttribute('data-del'))));
+
+            renderAnalytics(list);
+        }
+
+        function escapeHtml(str) {
+            return (str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[s]));
+        }
+
+        // ---- Analytics ----
+        function renderAnalytics(list) {
+            const total = list.reduce((s,t) => s + (t.amount||0), 0);
+            totalSpentEl.textContent = formatCurrency(total);
+            const byCat = {};
+            for (const t of list) {
+                byCat[t.category] = (byCat[t.category]||0) + (t.amount||0);
+            }
+            let topCat = '—', topVal = 0;
+            for (const k in byCat) { if (byCat[k] > topVal) { topVal = byCat[k]; topCat = k; } }
+            topCategoryEl.textContent = topCat + (topVal ? ' (' + formatCurrency(topVal) + ')' : '');
+
+            drawPieChart(byCat);
+        }
+
+        function drawPieChart(byCat) {
+            const ctx = chartCanvas.getContext('2d');
+            const w = chartCanvas.width, h = chartCanvas.height;
+            ctx.clearRect(0,0,w,h);
+            const entries = Object.entries(byCat).filter(([,v]) => v > 0);
+            const total = entries.reduce((s,[,v]) => s+v, 0);
+            const cx = w/2, cy = h/2, r = Math.min(w,h)/2 - 20;
+            let start = -Math.PI/2;
+            const colors = [ '#6ee7b7', '#60a5fa', '#f59e0b', '#ef4444', '#a78bfa', '#34d399', '#f472b6', '#fcd34d', '#93c5fd' ];
+            legendEl.innerHTML = '';
+            if (total <= 0) {
+                ctx.fillStyle = 'rgba(255,255,255,0.2)';
+                ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#9aa3b2';
+                ctx.textAlign = 'center'; ctx.font = '16px ui-sans-serif';
+                ctx.fillText('No data', cx, cy);
+                return;
+            }
+            entries.forEach(([k,v], i) => {
+                const angle = (v/total) * Math.PI*2;
+                const end = start + angle;
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.arc(cx, cy, r, start, end);
+                ctx.closePath();
+                ctx.fill();
+                start = end;
+
+                const item = document.createElement('div');
+                item.className = 'pill px-2 py-1';
+                item.style.background = 'rgba(255,255,255,0.06)';
+                item.innerHTML = `<span style="display:inline-block;width:10px;height:10px;background:${colors[i % colors.length]};border-radius:2px;margin-right:6px"></span>${escapeHtml(k)}: ${formatCurrency(v)}`;
+                legendEl.appendChild(item);
+            });
+
+            // Donut hole
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.beginPath(); ctx.arc(cx, cy, r*0.55, 0, Math.PI*2); ctx.fill();
+            ctx.globalCompositeOperation = 'source-over';
+        }
+
+        // ---- CRUD ----
+        function startEdit(id) {
+            const t = transactions.find(x => x.id === id);
+            if (!t) return;
+            editingId = id;
+            amountInput.value = String(t.amount);
+            dateInput.value = t.date;
+            merchantInput.value = t.merchant || '';
+            categorySelect.value = t.category;
+            descInput.value = t.description || '';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            saveBtn.textContent = 'Update';
+        }
+
+        function deleteTx(id) {
+            if (!confirm('Delete this transaction?')) return;
+            transactions = transactions.filter(t => t.id !== id);
+            saveTransactions();
+            renderTransactions();
+        }
+
+        function resetForm() {
+            editingId = null;
+            amountInput.value = '';
+            dateInput.value = todayISO();
+            merchantInput.value = '';
+            categorySelect.value = 'Transport';
+            descInput.value = '';
+            smsInput.value = '';
+            saveBtn.textContent = 'Save';
+        }
+
+        // ---- Events ----
+        parseBtn.addEventListener('click', () => {
+            const txt = smsInput.value.trim();
+            if (!txt) return;
+            const amt = parseAmount(txt);
+            const merch = parseMerchant(txt);
+            if (amt != null) amountInput.value = String(amt);
+            if (merch) merchantInput.value = merch;
+            if (!descInput.value) descInput.value = txt.slice(0, 120);
+        });
+
+        clearBtn.addEventListener('click', () => { smsInput.value = ''; });
+
+        resetBtn.addEventListener('click', resetForm);
+
+        saveBtn.addEventListener('click', () => {
+            const amount = parseFloat(amountInput.value || '0');
+            if (!isFinite(amount) || amount <= 0) { alert('Enter a valid amount'); return; }
+            const date = dateInput.value || todayISO();
+            const data = {
+                id: editingId || generateId(),
+                date,
+                amount,
+                category: categorySelect.value,
+                merchant: merchantInput.value.trim(),
+                description: descInput.value.trim() || merchantInput.value.trim() || 'Expense'
+            };
+            if (editingId) {
+                const idx = transactions.findIndex(t => t.id === editingId);
+                if (idx >= 0) transactions[idx] = data;
+            } else {
+                transactions.push(data);
+            }
+            saveTransactions();
+            renderTransactions();
+            resetForm();
+        });
+
+        rangeSelect.addEventListener('change', () => {
+            customRange.style.display = rangeSelect.value === 'custom' ? '' : 'none';
+            renderTransactions();
+        });
+        startDate.addEventListener('change', renderTransactions);
+        endDate.addEventListener('change', renderTransactions);
+        filterCategory.addEventListener('change', renderTransactions);
+        searchInput.addEventListener('input', renderTransactions);
+
+        exportCsvBtn.addEventListener('click', () => {
+            const list = transactions.slice().sort((a,b) => new Date(a.date)-new Date(b.date));
+            const rows = [ ['Date','Description','Merchant','Amount','Category'] ];
+            list.forEach(t => rows.push([t.date, t.description, t.merchant, String(t.amount), t.category]));
+            const csv = rows.map(r => r.map(x => '"' + String(x).replace(/"/g,'""') + '"').join(',')).join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = 'expenses.csv'; a.click();
+            URL.revokeObjectURL(url);
+        });
+
+        // ---- Reminder ----
+        function loadReminder() {
+            try { return JSON.parse(localStorage.getItem(REMINDER_KEY) || 'null'); } catch (_) { return null; }
+        }
+        function saveReminderData(d) { localStorage.setItem(REMINDER_KEY, JSON.stringify(d)); }
+
+        function checkReminderBanner() {
+            const data = loadReminder();
+            if (!data) { reminderBanner.classList.add('hidden'); return; }
+            const dom = Number(data.dom);
+            const msg = data.msg || '';
+            if (!dom || !msg) { reminderBanner.classList.add('hidden'); return; }
+            const d = new Date();
+            if (d.getDate() === dom) {
+                reminderText.textContent = msg + ' (due today)';
+                reminderBanner.classList.remove('hidden');
+            } else {
+                reminderBanner.classList.add('hidden');
+            }
+        }
+
+        saveReminder.addEventListener('click', () => {
+            const msg = reminderMsg.value.trim();
+            const dom = parseInt(reminderDom.value, 10);
+            if (!msg || !(dom >= 1 && dom <= 28)) { alert('Enter message and day 1-28'); return; }
+            saveReminderData({ msg, dom });
+            checkReminderBanner();
+        });
+        clearReminder.addEventListener('click', () => {
+            localStorage.removeItem(REMINDER_KEY);
+            reminderMsg.value = '';
+            reminderDom.value = '';
+            checkReminderBanner();
+        });
+        dismissReminder.addEventListener('click', () => {
+            reminderBanner.classList.add('hidden');
+        });
+
+        function initReminderInputs() {
+            const data = loadReminder();
+            if (data) {
+                reminderMsg.value = data.msg || '';
+                reminderDom.value = data.dom || '';
+            }
+        }
+
+        // ---- Init ----
+        function init() {
+            dateInput.value = todayISO();
+            loadTransactions();
+            renderTransactions();
+            initReminderInputs();
+            checkReminderBanner();
+        }
+
+        // Start
+        init();
+    </script>
+</body>
+</html>
+
+
